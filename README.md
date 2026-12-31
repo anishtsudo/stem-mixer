@@ -1,5 +1,7 @@
 # Stem Mixer
 
+![Demo: a song plays in Stem Mixer while the vocals, music, drums and bass are switched on and off and a volume slider is moved](docs/demo.gif)
+
 A Mac app that splits a song into vocals, drums, bass and everything else, so you can listen to just the vocals, just the music, or any mix in between.
 
 Drop in an MP3, M4A, WAV or FLAC. [Demucs](https://github.com/adefossez/demucs) separates it on your Mac, using the GPU, and nothing is uploaded anywhere. On an M4, a 4-minute song takes about 20 seconds.
