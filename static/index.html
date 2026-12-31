@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stem Mixer</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='5' width='3' height='6' rx='1.5' fill='%23d6456b'/><rect x='6.5' y='1' width='3' height='14' rx='1.5' fill='%233f6fd8'/><rect x='12' y='4' width='3' height='8' rx='1.5' fill='%231f9484'/></svg>">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #edf0f4; --panel: #ffffff; --sunken: #f4f6f9;
+  --ink: #19202e; --soft: #566074; --line: #d5dae3;
+  --accent: #2f5fd0; --on-accent: #ffffff; --bad: #b3261e;
+  --vocals: #d6456b; --drums: #a4600a; --bass: #3f6fd8; --other: #1f9484;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161b26; --panel: #1f2634; --sunken: #192030;
+    --ink: #e8ecf4; --soft: #9ea9bd; --line: #333d50;
+    --accent: #86a8f8; --on-accent: #101728; --bad: #ff9d94;
+    --vocals: #f2799a; --drums: #e8a548; --bass: #7fa3f7; --other: #4fc4b2;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { max-width: 1180px; margin: 0 auto; padding: 20px 20px 40px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 20px; flex-wrap: wrap; margin-bottom: 18px; }
+h1 { font-size: 20px; font-weight: 700; margin: 0; }
+h2 { font-size: 24px; line-height: 1.2; font-weight: 700; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+#storage { color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; align-items: start; }
+.app.empty .layout { grid-template-columns: minmax(0, 620px); justify-content: center; padding-top: 6vh; }
+.app.empty .player { display: none; }
+
+.drop {
+  display: block; width: 100%; padding: 22px 16px; text-align: center;
+  background: transparent; border: 2px dashed var(--line); border-radius: 14px;
+}
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--panel); }
+.drop strong { display: block; font-size: 16px; }
+.drop span { color: var(--soft); font-size: 13px; }
+.empty .drop { padding: 64px 24px; }
+.empty .drop strong { font-size: 22px; margin-bottom: 4px; }
+#notice { color: var(--bad); margin: 10px 2px 0; font-size: 14px; }
+
+.list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+.list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 10px; }
+.list li.current { background: var(--panel); }
+.list li:not(.job):hover { background: var(--panel); }
+.open { text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 10px; min-width: 0; }
+.name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.meta { display: block; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.meta.bad { color: var(--bad); }
+.remove { background: none; border: 0; color: var(--soft); padding: 8px 12px; border-radius: 10px; font-size: 13px; }
+.remove:hover { color: var(--bad); }
+.job { padding: 9px 0 9px 12px; }
+.bar { grid-column: 1 / -1; height: 4px; margin: 7px 12px 0 0; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+
+.player { background: var(--panel); border-radius: 16px; padding: 22px; min-width: 0; }
+.pick { min-height: 300px; display: grid; place-items: center; color: var(--soft); text-align: center; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 20px; margin-bottom: 18px; }
+.presets { display: flex; background: var(--sunken); border: 1px solid var(--line); border-radius: 11px; padding: 3px; }
+.presets button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+.presets button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+.lane { display: grid; grid-template-columns: 148px minmax(0, 1fr) 118px; gap: 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.lane[data-stem="vocals"] { --hue: var(--vocals); }
+.lane[data-stem="drums"] { --hue: var(--drums); }
+.lane[data-stem="bass"] { --hue: var(--bass); }
+.lane[data-stem="other"] { --hue: var(--other); }
+.who { display: flex; align-items: center; gap: 4px; }
+.toggle { flex: 1; display: flex; align-items: center; gap: 9px; border: 0; background: none; padding: 8px 6px; border-radius: 8px; text-align: left; font-weight: 600; white-space: nowrap; }
+.toggle::before { content: ""; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--hue); background: var(--hue); }
+.toggle[aria-pressed="false"] { color: var(--soft); }
+.toggle[aria-pressed="false"]::before { background: transparent; }
+.only { border: 1px solid var(--line); background: none; color: var(--soft); border-radius: 7px; padding: 3px 8px; font-size: 13px; }
+.only:hover { color: var(--ink); border-color: var(--soft); }
+canvas { display: block; width: 100%; height: 64px; cursor: pointer; background: var(--sunken); border-radius: 8px; }
+.lane input { width: 100%; accent-color: var(--hue); }
+
+.transport { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 4px; }
+#play { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+#play:disabled { opacity: .45; cursor: default; }
+#play svg { width: 22px; height: 22px; fill: currentColor; }
+#seek { width: 100%; accent-color: var(--accent); }
+#time { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .player { order: -1; padding: 16px; }
+}
+@media (max-width: 560px) {
+  .app { padding: 16px 16px 32px; }
+  .lane { grid-template-columns: minmax(0, 1fr) 110px; gap: 6px 12px; }
+  .lane canvas { grid-column: 1 / -1; grid-row: 2; height: 48px; }
+  .presets { width: 100%; }
+  .presets button { flex: 1; padding: 8px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app empty" id="app">
+  <header>
+    <h1>Stem Mixer</h1>
+    <div id="storage"></div>
+  </header>
+  <div class="layout">
+    <section aria-label="Songs">
+      <button class="drop" id="drop" type="button">
+        <strong>Drop a song here</strong>
+        <span>or click to choose one. MP3, M4A, WAV, FLAC, up to 15 minutes</span>
+      </button>
+      <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.aiff,.aac,.ogg" multiple hidden>
+      <p id="notice" role="alert" hidden></p>
+      <ul class="list" id="list"></ul>
+    </section>
+
+    <main class="player" aria-label="Player">
+      <div class="pick" id="pick">Pick a song to start mixing.</div>
+      <div id="deck" hidden>
+        <div class="top">
+          <h2 id="title"></h2>
+          <div class="presets" role="group" aria-label="Quick mixes">
+            <button type="button" data-preset="vocals drums bass other">Full song</button>
+            <button type="button" data-preset="vocals">Vocals</button>
+            <button type="button" data-preset="drums bass other">Music</button>
+          </div>
+        </div>
+        <div id="lanes"></div>
+        <div class="transport">
+          <button id="play" type="button" aria-label="Play" disabled></button>
+          <input id="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Position in song">
+          <div id="time">0:00 / 0:00</div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const STEMS = [["vocals", "Vocals"], ["drums", "Drums"], ["bass", "Bass"], ["other", "Other"]];
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 8 4.500z" transform="translate(-2 0)"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
+const $ = id => document.getElementById(id);
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const size = b => b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(b / 1e6, 0.1).toFixed(b < 1e7 ? 1 : 0)} MB`;
+
+let lib = { songs: [], jobs: [], maxUpload: 3e8 };
+let uploads = [];          // files still being sent to the server
+let current = null;        // id of the open song
+let audio = null;          // AudioContext, made on first use
+let loadToken = 0;
+const lanes = {};          // per stem: on, volume, gain, buffer, source, peaks, elements
+let playing = false, startedAt = 0, offset = 0, duration = 0;
+
+/* ---------- lanes ---------- */
+for (const [key, label] of STEMS) {
+  const row = document.createElement("div");
+  row.className = "lane";
+  row.dataset.stem = key;
+  row.innerHTML = `
+    <div class="who">
+      <button type="button" class="toggle" aria-pressed="true">${label}</button>
+      <button type="button" class="only" aria-label="Only ${label.toLowerCase()}">Only</button>
+    </div>
+    <canvas aria-hidden="true"></canvas>
+    <input type="range" min="0" max="1.5" step="0.01" value="1" aria-label="${label} volume">`;
+  $("lanes").append(row);
+  const lane = lanes[key] = {
+    on: true, volume: 1,
+    toggle: row.querySelector(".toggle"), canvas: row.querySelector("canvas"), slider: row.querySelector("input"),
+  };
+  lane.toggle.onclick = () => { switchLane(lane, !lane.on); applyMix(); };
+  row.querySelector(".only").onclick = () => setMix([key]);
+  lane.slider.oninput = () => { lane.volume = +lane.slider.value; lane.on = lane.volume > 0; applyMix(); };
+  lane.canvas.onclick = e => {
+    const box = lane.canvas.getBoundingClientRect();
+    seek((e.clientX - box.left) / box.width * duration);
+  };
+}
+
+function switchLane(lane, on) {
+  lane.on = on;
+  // Turning a part back on should always be audible, even if its slider was at zero.
+  if (on && !lane.volume) lane.slider.value = lane.volume = 1;
+}
+
+function setMix(keys) {
+  for (const [key] of STEMS) switchLane(lanes[key], keys.includes(key));
+  applyMix();
+}
+
+function applyMix() {
+  for (const lane of Object.values(lanes)) {
+    lane.toggle.setAttribute("aria-pressed", lane.on);
+    // A short fade avoids clicks when switching parts on and off.
+    lane.gain?.gain.setTargetAtTime(lane.on ? lane.volume : 0, audio.currentTime, 0.015);
+  }
+  const on = STEMS.map(([k]) => k).filter(k => lanes[k].on).join(" ");
+  document.querySelectorAll("[data-preset]").forEach(b => b.setAttribute("aria-pressed", b.dataset.preset === on));
+  draw();
+}
+document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => setMix(b.dataset.preset.split(" ")));
+
+/* ---------- playback ---------- */
+function position() {
+  return playing ? Math.min(Math.max(offset + audio.currentTime - startedAt, 0), duration) : offset;
+}
+
+function stopSources() {
+  for (const lane of Object.values(lanes)) {
+    if (lane.source) { lane.source.onended = null; lane.source.stop(); lane.source.disconnect(); lane.source = null; }
+  }
+}
+
+async function play() {
+  if (!duration || playing) return;
+  await audio.resume();
+  if (offset >= duration - 0.05) offset = 0;
+  // All four parts share one start time, so they stay in sync.
+  startedAt = audio.currentTime + 0.05;
+  for (const lane of Object.values(lanes)) {
+    lane.source = new AudioBufferSourceNode(audio, { buffer: lane.buffer });
+    lane.source.connect(lane.gain);
+    lane.source.start(startedAt, offset);
+  }
+  playing = true;
+  showPlay();
+  requestAnimationFrame(tick);
+}
+
+function pause() {
+  offset = position();
+  playing = false;
+  stopSources();
+  showPlay();
+}
+
+function seek(to) {
+  if (!duration) return;
+  const resume = playing;
+  if (playing) pause();
+  offset = Math.min(Math.max(to, 0), duration);
+  if (resume) play(); else showTime();
+}
+
+function tick() {
+  if (!playing) return;
+  if (position() >= duration) { pause(); offset = 0; showTime(); return; }
+  showTime();
+  requestAnimationFrame(tick);
+}
+
+function showPlay() {
+  $("play").innerHTML = playing ? PAUSE : PLAY;
+  $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+}
+
+function showTime() {
+  const now = position();
+  $("seek").value = now;
+  $("seek").setAttribute("aria-valuetext", clock(now));
+  $("time").textContent = `${clock(now)} / ${clock(duration)}`;
+  draw();
+}
+
+$("play").onclick = () => playing ? pause() : play();
+$("seek").oninput = () => seek(+$("seek").value);
+document.addEventListener("keydown", e => {
+  if (e.code !== "Space" || e.target.closest("button") || !duration) return;
+  e.preventDefault();
+  playing ? pause() : play();
+});
+
+/* ---------- waveforms ---------- */
+function findPeaks(buffer, buckets = 600) {
+  const channel = buffer.getChannelData(0), step = channel.length / buckets, peaks = new Float32Array(buckets);
+  for (let i = 0; i < buckets; i++) {
+    let top = 0;
+    const end = Math.floor((i + 1) * step);
+    for (let j = Math.floor(i * step); j < end; j += 4) top = Math.max(top, Math.abs(channel[j]));
+    peaks[i] = top;
+  }
+  return peaks;
+}
+
+function draw() {
+  const css = getComputedStyle(document.documentElement);
+  const loudest = Math.max(0.05, ...Object.values(lanes).map(l => l.loudest || 0));
+  const done = duration ? position() / duration : 0;
+  for (const [key] of STEMS) {
+    const lane = lanes[key], canvas = lane.canvas, ratio = devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w) continue;
+    if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+      canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!lane.peaks) continue;
+    const hue = css.getPropertyValue(`--${key}`), grey = css.getPropertyValue("--soft");
+    const bars = Math.floor(w / 4);
+    for (let i = 0; i < bars; i++) {
+      const from = Math.floor(i / bars * lane.peaks.length), to = Math.max(from + 1, Math.floor((i + 1) / bars * lane.peaks.length));
+      let top = 0;
+      for (let j = from; j < to; j++) top = Math.max(top, lane.peaks[j]);
+      const tall = Math.max(2, Math.sqrt(top / loudest) * (h - 12) * (lane.on ? Math.min(lane.volume, 1) : 1));
+      ctx.fillStyle = lane.on ? hue : grey;
+      ctx.globalAlpha = lane.on ? (i / bars < done ? 1 : 0.42) : 0.25;
+      ctx.fillRect(i * 4, (h - tall) / 2, 2.5, tall);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = css.getPropertyValue("--ink");
+    ctx.fillRect(Math.min(done * w, w - 1.5), 0, 1.5, h);
+  }
+}
+addEventListener("resize", draw);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+
+/* ---------- opening a song ---------- */
+function closeSong() {
+  loadToken++;
+  if (playing) pause();
+  offset = duration = 0;
+  for (const lane of Object.values(lanes)) lane.buffer = lane.peaks = lane.loudest = null;
+  current = null;
+  $("deck").hidden = true;
+  $("pick").hidden = false;
+  $("pick").textContent = "Pick a song to start mixing.";
+}
+
+async function openSong(song) {
+  closeSong();
+  const token = loadToken;
+  current = song.id;
+  $("pick").textContent = `Loading ${song.title}…`;
+  render();
+  audio ??= new AudioContext();
+  try {
+    const buffers = await Promise.all(STEMS.map(async ([key]) => {
+      const res = await fetch(`/songs/${song.id}/${key}.m4a`);
+      if (!res.ok) throw new Error(res.status);
+      return audio.decodeAudioData(await res.arrayBuffer());
+    }));
+    if (token !== loadToken) return;
+    STEMS.forEach(([key], i) => {
+      const lane = lanes[key];
+      lane.gain ??= new GainNode(audio);
+      lane.gain.connect(audio.destination);
+      lane.buffer = buffers[i];
+      lane.peaks = findPeaks(buffers[i]);
+      lane.loudest = Math.max(...lane.peaks);
+      lane.volume = 1;
+      lane.slider.value = 1;
+    });
+    duration = Math.min(...buffers.map(b => b.duration));
+    $("seek").max = duration;
+    $("title").textContent = song.title;
+    $("play").disabled = false;
+    $("pick").hidden = true;
+    $("deck").hidden = false;
+    setMix(STEMS.map(([k]) => k));
+    showPlay();
+    showTime();
+  } catch (err) {
+    if (token !== loadToken) return;
+    console.error(err);
+    closeSong();
+    $("pick").textContent = "This song couldn't be opened. Remove it and add it again.";
+    render();
+  }
+}
+
+/* ---------- songs and uploads ---------- */
+function notice(text) { $("notice").textContent = text || ""; $("notice").hidden = !text; }
+
+function upload(file) {
+  if (file.size > lib.maxUpload) return notice(`${file.name} is over 300 MB.`);
+  if (lib.freeBytes < lib.minFree + file.size) return notice("Your Mac has less than 1 GB free. Clear some space first.");
+  const item = { title: file.name.replace(/\.[^.]+$/, ""), progress: 0 };
+  const xhr = new XMLHttpRequest();
+  const finish = message => {
+    uploads = uploads.filter(u => u !== item);
+    if (message) notice(message);
+    refresh();
+  };
+  xhr.open("POST", "/api/songs");
+  xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+  xhr.upload.onprogress = e => { item.progress = e.loaded / e.total; render(); };
+  xhr.onload = () => {
+    let reply = {};
+    try { reply = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status === 201) { waiting.add(reply.id); finish(); }
+    else finish(reply.error || `${file.name} couldn't be added.`);
+  };
+  xhr.onerror = () => finish("Stem Mixer stopped responding. Quit it and open it again.");
+  item.cancel = () => { xhr.abort(); finish(); };
+  uploads.push(item);
+  render();
+  xhr.send(file);
+}
+
+function addFiles(files) {
+  notice();
+  [...files].forEach(upload);
+}
+
+const waiting = new Set();  // songs added in this tab, opened when ready
+let timer = null;
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    lib = await (await fetch("/api/songs")).json();
+  } catch {
+    notice("Stem Mixer stopped responding. Quit it and open it again.");
+    timer = setTimeout(refresh, 3000);
+    return;
+  }
+  const ready = lib.songs.find(s => waiting.has(s.id));
+  for (const s of lib.songs) waiting.delete(s.id);
+  render();
+  if (ready && !playing) openSong(ready);
+  if (lib.jobs.some(j => j.status !== "error")) timer = setTimeout(refresh, 700);
+}
+
+async function remove(id) {
+  if (id === current) closeSong();
+  await fetch(`/api/songs/${id}`, { method: "DELETE" }).catch(() => {});
+  refresh();
+}
+
+function row({ title, meta, bad, progress, action, label, onAction, onOpen, isCurrent }) {
+  const li = document.createElement("li");
+  const body = document.createElement(onOpen ? "button" : "div");
+  const name = document.createElement("span"), info = document.createElement("span");
+  name.className = "name"; name.textContent = name.title = title;
+  info.className = bad ? "meta bad" : "meta"; info.textContent = meta;
+  if (bad) info.style.whiteSpace = "normal";
+  body.append(name, info);
+  body.style.minWidth = 0;
+  if (onOpen) { body.type = "button"; body.className = "open"; body.onclick = onOpen; } else li.className = "job";
+  if (isCurrent) { li.classList.add("current"); body.setAttribute("aria-current", "true"); }
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "remove"; button.textContent = action;
+  button.setAttribute("aria-label", label); button.onclick = onAction;
+  li.append(body, button);
+  if (progress != null) {
+    const bar = document.createElement("div");
+    bar.className = "bar"; bar.innerHTML = `<i style="width:${Math.round(progress * 100)}%"></i>`;
+    li.append(bar);
+  }
+  return li;
+}
+
+function render() {
+  const rows = [
+    ...uploads.map(u => row({ title: u.title, meta: "Adding", progress: u.progress, action: "Cancel", label: `Cancel ${u.title}`, onAction: u.cancel })),
+    ...lib.jobs.map(j => j.status === "error"
+      ? row({ title: j.title, meta: j.error, bad: true, action: "Dismiss", label: `Dismiss ${j.title}`, onAction: () => remove(j.id) })
+      : row({ title: j.title, meta: j.status === "queued" ? "Waiting" : `${j.stage}, ${Math.round(j.progress * 100)}%`, progress: j.progress, action: "Cancel", label: `Cancel ${j.title}`, onAction: () => remove(j.id) })),
+    ...lib.songs.map(s => row({
+      title: s.title, meta: `${clock(s.seconds)}, ${size(s.bytes)}`, isCurrent: s.id === current,
+      action: "Remove", label: `Remove ${s.title}`,
+      onOpen: () => openSong(s),
+      onAction: () => { if (confirm(`Remove "${s.title}"? Its separated parts will be deleted. Your original file isn't touched.`)) remove(s.id); },
+    })),
+  ];
+  // Keep keyboard focus in place when the list is rebuilt.
+  const focused = $("list").contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") || document.activeElement.textContent : null;
+  $("list").replaceChildren(...rows);
+  if (focused) [...$("list").querySelectorAll("button")].find(b => (b.getAttribute("aria-label") || b.textContent) === focused)?.focus();
+  $("app").classList.toggle("empty", !lib.songs.length);
+  if (lib.freeBytes) $("storage").textContent = `${lib.songs.length ? `Songs use ${size(lib.usedBytes)}. ` : ""}${size(lib.freeBytes)} free on this Mac`;
+}
+
+$("drop").onclick = () => $("file").click();
+$("file").onchange = () => { addFiles($("file").files); $("file").value = ""; };
+let depth = 0;
+const hasFiles = e => e.dataTransfer?.types.includes("Files");
+addEventListener("dragenter", e => { if (hasFiles(e)) { depth++; $("drop").classList.add("over"); } });
+addEventListener("dragleave", e => { if (hasFiles(e) && --depth <= 0) { depth = 0; $("drop").classList.remove("over"); } });
+addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener("drop", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); depth = 0; $("drop").classList.remove("over");
+  addFiles(e.dataTransfer.files);
+});
+
+showPlay();
+refresh();
+</script>
+</body>
+</html>

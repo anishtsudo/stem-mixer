@@ -1,0 +1,4 @@
+demucs==4.1.0
+soundfile==0.14.0
+torch==2.16.0
+numpy==2.6.0

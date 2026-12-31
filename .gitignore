@@ -1,0 +1,7 @@
+.venv/
+models/
+songs/
+__pycache__/
+.lock
+*.app/
+.DS_Store
