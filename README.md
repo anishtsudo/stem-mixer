@@ -1,6 +1,10 @@
 # Stem Mixer
 
-![Demo: a song plays in Stem Mixer while the vocals, music, drums and bass are switched on and off and a volume slider is moved](docs/demo.gif)
+![Demo: a song plays in Stem Mixer while the vocals, music, drums and bass are switched 
+
+https://github.com/user-attachments/assets/de179c5d-4720-40df-a29c-15b9622f6a51
+
+on and off and a volume slider is moved](docs/demo.gif)
 
 A Mac app that splits a song into vocals, drums, bass and everything else, so you can listen to just the vocals, just the music, or any mix in between.
 
